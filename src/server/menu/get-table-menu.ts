@@ -70,7 +70,14 @@ export async function getTableMenu(
     loadDailyMenuForTable(db, found.organizationId, found.establishmentId, found.timezone).catch(() => null),
   ]);
   // As sugestões também nunca impedem a ementa de abrir.
-  const picks = await getHouseSuggestions(db, found.organizationId, found.establishmentId).catch(() => null);
+  // Sugestões da casa: vêm na mesma consulta da mesa; nos diretórios de teste, lê-se à parte. Um erro
+  // nunca impede a ementa de abrir, mas fica no registo (antes era engolido em silêncio).
+  const picks =
+    found.houseSuggestions ??
+    (await getHouseSuggestions(db, found.organizationId, found.establishmentId).catch((error) => {
+      console.error("[sugestões] leitura falhou", error instanceof Error ? error.message : error);
+      return null;
+    }));
   const categories = [...catalog.categories]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((c) => ({

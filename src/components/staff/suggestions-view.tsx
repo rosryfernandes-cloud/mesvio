@@ -19,7 +19,6 @@ export function SuggestionsView() {
   const [refs, setRefs] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   useEffect(() => {
@@ -39,36 +38,44 @@ export function SuggestionsView() {
   const byRef = useMemo(() => new Map((sections ?? []).flatMap((sec) => sec.products).map((p) => [p.ref, p])), [sections]);
   const q = query.trim().toLowerCase();
 
+  // Cada mudança (escolher, tirar, mudar a ordem, ligar ou desligar) é guardada logo: não há
+  // escolhas perdidas por esquecer de carregar em Guardar.
   function toggle(ref: string) {
-    setMessage(null);
-    setDirty(true);
-    setRefs((r) => (r.includes(ref) ? r.filter((x) => x !== ref) : r.length >= MAX ? r : [...r, ref]));
+    const next = refs.includes(ref) ? refs.filter((x) => x !== ref) : refs.length >= MAX ? refs : [...refs, ref];
+    if (next !== refs) void save(enabled, next);
   }
   function move(ref: string, dir: -1 | 1) {
-    setDirty(true);
-    setRefs((r) => {
-      const i = r.indexOf(ref), j = i + dir;
-      if (i < 0 || j < 0 || j >= r.length) return r;
-      const next = [...r];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
+    const i = refs.indexOf(ref), j = i + dir;
+    if (i < 0 || j < 0 || j >= refs.length) return;
+    const next = [...refs];
+    [next[i], next[j]] = [next[j], next[i]];
+    void save(enabled, next);
   }
-  async function save(nextEnabled = enabled) {
+  async function save(nextEnabled = enabled, nextRefs = refs) {
+    setRefs(nextRefs);
+    setEnabled(nextEnabled);
     setBusy(true);
     setMessage(null);
     const res = await fetch("/api/painel/sugestoes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled: nextEnabled, refs: refs.filter((r) => byRef.has(r)) }),
+      body: JSON.stringify({ enabled: nextEnabled, refs: nextRefs.filter((r) => byRef.has(r)) }),
     }).catch(() => null);
     const d = res ? await res.json().catch(() => ({})) : {};
     setBusy(false);
     if (!res?.ok) return setMessage({ text: d.message ?? "Não foi possível guardar.", error: true });
     setEnabled(d.enabled);
     setRefs(d.refs);
-    setDirty(false);
-    setMessage({ text: d.enabled ? (d.refs.length ? "Guardado. As sugestões já aparecem no topo da ementa." : "Guardado. Escolha pelo menos um prato para aparecer na ementa.") : "Guardado. As sugestões estão escondidas da ementa.", error: false });
+    setMessage({
+      text: d.enabled
+        ? d.refs.length
+          ? `Guardado ✓ ${d.refs.length === 1 ? "1 prato aparece" : `${d.refs.length} pratos aparecem`} no topo da ementa.`
+          : "Guardado ✓ Escolha pelo menos um prato para aparecer na ementa."
+        : d.refs.length
+          ? "Guardado ✓ Os pratos estão escolhidos, mas escondidos: carregue em Escondido para os mostrar."
+          : "Guardado ✓ As sugestões estão escondidas.",
+      error: false,
+    });
   }
 
   if (!sections) return <p className={message?.error ? "text-danger" : "text-ink-soft"}>{message?.text ?? "A abrir…"}</p>;
@@ -122,11 +129,7 @@ export function SuggestionsView() {
             {message.text}
           </p>
         )}
-        <div>
-          <button type="button" disabled={busy || !dirty} onClick={() => void save()} className="min-h-11 rounded-xl bg-brand px-5 font-semibold text-white disabled:opacity-50">
-            {busy ? "A guardar…" : "Guardar escolha"}
-          </button>
-        </div>
+        {busy && <p className="text-sm text-ink-soft">A guardar…</p>}
       </section>
 
       <section className="grid gap-3 rounded-3xl border border-line bg-card p-5">
@@ -146,7 +149,7 @@ export function SuggestionsView() {
                     <li key={p.ref}>
                       <button
                         type="button"
-                        disabled={full}
+                        disabled={full || busy}
                         onClick={() => toggle(p.ref)}
                         className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 text-left disabled:opacity-40 ${chosen ? "border-brand bg-brand-soft/50 font-semibold" : "border-line"}`}
                       >

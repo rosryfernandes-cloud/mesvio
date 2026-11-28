@@ -30,6 +30,8 @@ export interface ResolvedTable {
   stripeAccountId: string | null;
   /** Avaliações dos clientes ligadas no painel e link do Google (opcional nos diretórios de teste). */
   reviews?: { enabled: boolean; googleUrl: string | null };
+  /** Sugestões da casa do restaurante (lidas na mesma consulta; opcional nos diretórios de teste). */
+  houseSuggestions?: { enabled: boolean; refs: string[] };
   /** Artigos marcados como esgotados no painel (lidos na mesma transação, sem ida extra à BD). */
   locallyUnavailable: Set<string>;
   pos: PosAdapter;
@@ -64,6 +66,7 @@ export function createDbTableDirectory(db: Db, resolvePos: PosResolver = resolve
             stripeAccountId: establishments.stripeAccountId,
             reviewsEnabled: establishments.reviewsEnabled,
             googleReviewUrl: establishments.googleReviewUrl,
+            houseSuggestions: establishments.houseSuggestions,
             provider: posIntegrations.provider,
           })
           .from(diningTables)
