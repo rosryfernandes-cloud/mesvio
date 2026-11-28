@@ -115,3 +115,15 @@ describe("eliminar um lugar na Central", () => {
     expect(refused.ok).toBe(false);
   });
 });
+
+describe("trocar o QR no plano Ementa digital", () => {
+  it("o dono não troca o QR no plano de 25 € (placas impressas), mas troca nos outros planos", async () => {
+    const { canRotateQr } = await import("./table-admin");
+    const { resolveStaffContext } = await import("@/server/staff/context");
+    const { establishments } = await import("@/server/db/schema");
+    const owner = (await resolveStaffContext(db, DEMO_USERS[0].userId))!;
+    expect(await canRotateQr(db, owner)).toBe(true);
+    await db.update(establishments).set({ plan: "menu" }).where(eq(establishments.id, owner.establishmentId));
+    expect(await canRotateQr(db, owner)).toBe(false);
+  });
+});

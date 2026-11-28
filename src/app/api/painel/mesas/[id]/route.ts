@@ -3,7 +3,7 @@ import { getDb } from "@/server/db/client";
 import { guardStaff, json } from "@/server/staff/http";
 import { closeTable, joinTables } from "@/server/tables/table-sessions";
 import { assignTable, PAID_WITH } from "@/server/tables/assignments";
-import { staffTableAction } from "@/server/tables/table-admin";
+import { canRotateQr, staffTableAction } from "@/server/tables/table-admin";
 import { activePaymentProvider } from "@/server/payments/provider";
 import { refundOverpayment } from "@/server/payments/refunds";
 
@@ -35,7 +35,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (parsed.data.action === "rotate_qr") {
     const ctx = await guardStaff(request, { mutating: true, permission: "settings.edit" });
     if (ctx instanceof Response) return ctx;
-    const ok = await staffTableAction(await getDb(), ctx, id, "rotate_qr");
+    const db = await getDb();
+    if (!(await canRotateQr(db, ctx))) return json({ message: "No plano Ementa digital, os QR das placas não se trocam no painel. Se precisar de um QR novo, fale com a MESVIO." }, 403);
+    const ok = await staffTableAction(db, ctx, id, "rotate_qr");
     return ok ? json({ ok: true }) : json({ message: "Lugar não encontrado." }, 404);
   }
 

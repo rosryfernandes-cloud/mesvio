@@ -7,6 +7,7 @@ import { diningTables } from "@/server/db/schema";
 import { can } from "@/server/staff/context";
 import { getStaffContext } from "@/server/staff/http";
 import { QrSheet } from "@/components/qr/qr-sheet";
+import { canRotateQr } from "@/server/tables/table-admin";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "QR Codes", robots: { index: false, follow: false } };
@@ -23,6 +24,8 @@ export default async function StaffQrPage() {
       .where(eq(diningTables.establishmentId, ctx.establishmentId))
       .orderBy(asc(diningTables.label)),
   );
+  // Plano Ementa digital: os QR estão em placas, por isso aqui só se veem e imprimem (sem "Novo QR Code").
+  const rotate = await canRotateQr(await getDb(), ctx);
   const natural = new Intl.Collator("pt", { numeric: true });
   const name = ctx.establishments.find((e) => e.id === ctx.establishmentId)?.name ?? "Restaurante";
   return (
@@ -30,7 +33,7 @@ export default async function StaffQrPage() {
       title={`QR Codes · ${name}`}
       back={{ href: "/painel", label: "Painel" }}
       tables={tables.sort((a, b) => natural.compare(a.label, b.label))}
-      actionsEndpoint={(id) => `/api/painel/mesas/${id}`}
+      actionsEndpoint={rotate ? (id) => `/api/painel/mesas/${id}` : undefined}
       canDeactivate={false}
     />
   );

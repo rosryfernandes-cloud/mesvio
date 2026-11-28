@@ -201,7 +201,7 @@ export function TablesView({ canEditSettings, menuOnly = false }: { canEditSetti
           <a href="/painel/qr" className="flex items-center justify-between rounded-2xl border border-line bg-card p-4 hover:border-brand">
             <span>
               <span className="block font-semibold">QR Codes dos lugares</span>
-              <span className="block text-sm text-ink-soft">Imprimir, ou gerar um QR novo se um for fotografado e usado de fora.</span>
+              <span className="block text-sm text-ink-soft">Ver e imprimir o QR de cada lugar. Para trocar um QR, fale com a MESVIO.</span>
             </span>
             <span aria-hidden="true">→</span>
           </a>

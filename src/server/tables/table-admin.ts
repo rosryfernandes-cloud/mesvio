@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { withTenant } from "@/server/db/tenant";
-import { auditLogs, diningTables } from "@/server/db/schema";
+import { auditLogs, diningTables, establishments } from "@/server/db/schema";
 import { generateTableToken } from "./table-token";
 import type { StaffContext } from "@/server/staff/context";
 
@@ -50,4 +50,15 @@ export async function staffTableAction(
   return withTenant(db, { organizationId: s.organizationId, userId: s.userId }, (tx) =>
     applyTableAction(tx, { organizationId: s.organizationId, establishmentId: s.establishmentId, actorType: "user", actorId: s.userId }, tableId, action),
   );
+}
+
+/**
+ * No plano Ementa digital, os QR estão em placas impressas e o dono não os troca no painel: um QR novo
+ * deixava a placa da mesa sem funcionar. (A equipa MESVIO continua a poder fazê-lo na Central.)
+ */
+export async function canRotateQr(db: Db, s: Pick<StaffContext, "userId" | "organizationId" | "establishmentId">): Promise<boolean> {
+  const [e] = await withTenant(db, { organizationId: s.organizationId, userId: s.userId }, (tx) =>
+    tx.select({ plan: establishments.plan }).from(establishments).where(eq(establishments.id, s.establishmentId)),
+  );
+  return !!e && e.plan !== "menu";
 }
