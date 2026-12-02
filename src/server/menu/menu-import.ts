@@ -127,6 +127,95 @@ export async function readMenuPhotos(photos: MenuPhoto[], reader?: MenuReader): 
   return readMenu({ pages: photos }, reader);
 }
 
+/**
+ * Uma página web acima disto é lida às partes, em paralelo: de uma só vez, a resposta não cabe e a
+ * leitura falhava ("demasiado longa", como a ementa da Cervejaria Trindade).
+ */
+export const WEB_PART_CHARS = 6_000;
+/** Quantas vezes uma parte que ainda não coube volta a ser dividida ao meio. */
+const MAX_SPLIT_DEPTH = 2;
+
+/** Corta o texto em partes de até `max` caracteres, sempre no fim de uma linha. */
+export function splitWebText(text: string, max: number): string[] {
+  const parts: string[] = [];
+  let current = "";
+  for (const line of text.split("\n")) {
+    if (current && current.length + line.length + 1 > max) {
+      parts.push(current);
+      current = "";
+    }
+    current = current ? `${current}\n${line}` : line;
+    while (current.length > max) {
+      parts.push(current.slice(0, max));
+      current = current.slice(max);
+    }
+  }
+  if (current.trim()) parts.push(current);
+  return parts;
+}
+
+/** A mesma fonte, partida em duas metades; null se já não der para dividir. */
+function halves(source: MenuSource): [MenuSource, MenuSource] | null {
+  if (source.webText) {
+    const { text } = source.webText;
+    if (text.length < 2_000) return null;
+    const [a, ...rest] = splitWebText(text, Math.ceil(text.length / 2));
+    const b = rest.join("\n");
+    if (!b.trim()) return null;
+    return [
+      { webText: { ...source.webText, text: a } },
+      { webText: { ...source.webText, text: b } },
+    ];
+  }
+  if (source.pages.length < 2) return null;
+  const mid = Math.ceil(source.pages.length / 2);
+  return [{ pages: source.pages.slice(0, mid) }, { pages: source.pages.slice(mid) }];
+}
+
+/** Junta as leituras das partes pela ordem: a mesma categoria em duas partes fica uma só, sem pratos repetidos. */
+export function mergeReadings(readings: MenuReading[]): MenuReading {
+  const categories: MenuReading["categories"] = [];
+  for (const reading of readings) {
+    if (!reading.readable) continue;
+    for (const category of reading.categories) {
+      const key = category.name.trim().toLowerCase();
+      const same = categories.find((c) => c.name.trim().toLowerCase() === key && (c.section ?? "") === (category.section ?? ""));
+      if (!same) {
+        categories.push({ ...category, items: [...category.items] });
+        continue;
+      }
+      for (const item of category.items) {
+        const dup = same.items.some((i) => i.name.trim().toLowerCase() === item.name.trim().toLowerCase() && i.priceEuros === item.priceEuros);
+        if (!dup) same.items.push(item);
+      }
+    }
+  }
+  return { readable: categories.length > 0, categories };
+}
+
+/**
+ * Lê a fonte; se for longa demais (texto grande, ou a resposta não coube), divide-a e lê as partes
+ * em paralelo. Só devolve "max_tokens" se nem as partes mais pequenas couberem.
+ */
+async function readInParts(source: MenuSource, reader: MenuReader, depth: number): Promise<ReaderOutput> {
+  if (depth === 0 && source.webText && source.webText.text.length > WEB_PART_CHARS) {
+    const parts = splitWebText(source.webText.text, WEB_PART_CHARS).map((text) => ({ webText: { ...source.webText, text } }));
+    return combine(await Promise.all(parts.map((part) => readInParts(part, reader, 1))));
+  }
+  const output = await reader(source);
+  if (output.stopReason !== "max_tokens" || depth >= MAX_SPLIT_DEPTH) return output;
+  const split = halves(source);
+  if (!split) return output;
+  return combine(await Promise.all(split.map((part) => readInParts(part, reader, depth + 1))));
+}
+
+/** O resultado de várias partes: falha por tamanho se alguma não coube; junta as que se leram. */
+function combine(outputs: ReaderOutput[]): ReaderOutput {
+  if (outputs.some((o) => o.stopReason === "max_tokens")) return { stopReason: "max_tokens", reading: null };
+  const readings = outputs.map((o) => o.reading).filter((r): r is MenuReading => r !== null);
+  return { stopReason: "end_turn", reading: readings.length ? mergeReadings(readings) : null };
+}
+
 /** Lê a ementa de fotos, PDF ou do texto de uma página web e devolve a proposta para rever. */
 export async function readMenu(source: MenuSource, reader?: MenuReader): Promise<ReadMenuResult> {
   if (!reader && !aiApiKey("menu-import")) {
@@ -134,7 +223,7 @@ export async function readMenu(source: MenuSource, reader?: MenuReader): Promise
   }
   let output: ReaderOutput;
   try {
-    output = await (reader ?? anthropicReader)(source);
+    output = await readInParts(source, reader ?? anthropicReader, 0);
   } catch (error) {
     console.error("[menu-import] falha na leitura", describeAiError(error));
     return { ok: false, code: "UNAVAILABLE", message: "Não foi possível ler a ementa agora. Tente de novo daqui a pouco." };

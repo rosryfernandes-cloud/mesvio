@@ -6,7 +6,7 @@ import { hitRateLimit } from "@/server/security/rate-limit";
 import { json } from "@/server/staff/http";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const CENTRAL_DEMO_RATE_LIMIT = { limit: 30, windowSeconds: 60 * 60 };
 const STATUS = { NOT_CONFIGURED: 503, UNAVAILABLE: 503, UNREADABLE: 422, TOO_LONG: 413 } as const;
