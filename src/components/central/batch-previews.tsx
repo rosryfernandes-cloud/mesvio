@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { parseProspects, type ProspectRow } from "@/lib/prospect-csv";
 
@@ -14,6 +14,19 @@ export function BatchPreviews() {
   const [rows, setRows] = useState<(ProspectRow & { use: boolean })[] | null>(null);
   const [status, setStatus] = useState<Record<number, Status>>({});
   const [running, setRunning] = useState(false);
+
+  // "Encontrar restaurantes" passa a lista pronta para aqui.
+  useEffect(() => {
+    const fill = (e: Event) => {
+      const list = (e as CustomEvent<string>).detail;
+      if (typeof list !== "string" || running) return;
+      setText(list);
+      setRows(parseProspects(list).map((r) => ({ ...r, use: true })));
+      setStatus({});
+    };
+    window.addEventListener("mesvio:batch-fill", fill);
+    return () => window.removeEventListener("mesvio:batch-fill", fill);
+  }, [running]);
 
   function read() {
     const parsed = parseProspects(text);

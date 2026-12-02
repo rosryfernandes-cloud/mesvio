@@ -4,6 +4,7 @@ import { CentralShell } from "@/components/central/central-shell";
 import { QuickDemo } from "@/components/central/quick-demo";
 import { PreviewList } from "@/components/central/preview-list";
 import { BatchPreviews } from "@/components/central/batch-previews";
+import { ProspectFinder } from "@/components/central/prospect-finder";
 import { CentralAlerts } from "@/components/central/central-alerts";
 import { getDb } from "@/server/db/client";
 import { readWithRetry } from "@/server/db/read-retry";
@@ -27,6 +28,7 @@ export default async function DemoPage() {
       </p>
       <CentralAlerts />
       <QuickDemo />
+      <ProspectFinder />
       <BatchPreviews />
       <section aria-labelledby="enviadas" className="mt-10">
         <h2 id="enviadas" className="text-xl">
