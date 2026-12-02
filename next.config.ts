@@ -16,13 +16,16 @@ const httpsSite = (process.env.NEXT_PUBLIC_APP_URL ?? "").startsWith("https://")
 // Stripe (formulário de pagamento): script, iframes do Payment Element / 3-D Secure e a API.
 const STRIPE = { script: "https://js.stripe.com https://*.js.stripe.com", frame: "https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com", connect: "https://api.stripe.com" };
 
+// OpenStreetMap ("Encontrar restaurantes" na Central): o browser pergunta ao mapa diretamente.
+const OVERPASS = "https://overpass-api.de https://maps.mail.ru https://overpass.kumi.systems";
+
 const csp = (frameAncestors: string) => [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' ${STRIPE.script}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self'",
-  `connect-src 'self' ${STRIPE.connect}${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self' ${STRIPE.connect} ${OVERPASS}${isDev ? " ws: wss:" : ""}`,
   `frame-src 'self' ${STRIPE.frame}`,
   `frame-ancestors ${frameAncestors}`,
   "base-uri 'self'",

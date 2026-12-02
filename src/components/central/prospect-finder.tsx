@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { buildAreaQuery, OVERPASS_URLS, type OsmElement } from "@/lib/osm-area";
 
 type Found = { name: string; website: string; email: string | null; kind: string; skip: "BLOCKED" | "ALREADY" | null };
 type Check =
@@ -9,6 +10,27 @@ type Check =
   | { state: "no"; reason: "NO_SITE" | "NO_EMAIL" | "NO_MENU" | "ERROR" };
 
 const PARALLEL = 4;
+
+/** O browser pergunta ao mapa (o mapa recusa muitas vezes a Vercel). Tenta os vários servidores, com pausas. */
+async function askMap(area: string, onRetry: (n: number) => void): Promise<OsmElement[] | null> {
+  const query = buildAreaQuery(area);
+  for (let attempt = 0; attempt < OVERPASS_URLS.length * 2; attempt++) {
+    if (attempt > 0) {
+      onRetry(attempt);
+      await new Promise((r) => setTimeout(r, Math.min(15_000, 3_000 * attempt)));
+    }
+    const url = OVERPASS_URLS[attempt % OVERPASS_URLS.length];
+    try {
+      const res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: query }), signal: AbortSignal.timeout(90_000) });
+      if (!res.ok) continue;
+      const data = (await res.json()) as { elements?: OsmElement[] };
+      return (data.elements ?? []).map((e) => ({ tags: e.tags }));
+    } catch {
+      /* servidor ocupado ou sem ligação: tenta o seguinte */
+    }
+  }
+  return null;
+}
 const REASON: Record<Extract<Check, { state: "no" }>["reason"], string> = {
   NO_SITE: "site não abre",
   NO_EMAIL: "sem email",
@@ -30,6 +52,7 @@ export function ProspectFinder() {
   const [busy, setBusy] = useState<"search" | "check" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   async function search(e: React.FormEvent) {
     e.preventDefault();
@@ -38,10 +61,13 @@ export function ProspectFinder() {
     setError(null);
     setFound(null);
     setChecks({});
+    setRetry(0);
+    const elements = await askMap(area, setRetry);
+    // Se o browser não conseguiu, a Central tenta pelo servidor.
     const res = await fetch("/api/central/encontrar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ area }),
+      body: JSON.stringify(elements ? { area, elements } : { area }),
     }).catch(() => null);
     const d = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok) {
@@ -122,7 +148,7 @@ export function ProspectFinder() {
           className="min-h-11 w-64 max-w-full rounded-xl border border-line bg-paper px-3"
         />
         <button type="submit" disabled={!!busy || area.trim().length < 2} className="min-h-11 rounded-xl bg-brand px-5 font-semibold text-white disabled:opacity-50">
-          {busy === "search" ? "A procurar no mapa…" : busy === "check" ? `A abrir os sites… (${checked} de ${toCheck})` : "Procurar"}
+          {busy === "search" ? (retry > 0 ? `O mapa está ocupado, a tentar de novo (${retry})…` : "A procurar no mapa…") : busy === "check" ? `A abrir os sites… (${checked} de ${toCheck})` : "Procurar"}
         </button>
       </form>
       {error && (

@@ -1,6 +1,7 @@
 import "server-only";
 import { safeFetch, type SafeFetchResult } from "@/server/security/safe-fetch";
 import { extractWebPage } from "@/server/menu/web-menu";
+import { buildAreaQuery, OVERPASS_URLS } from "@/lib/osm-area";
 
 /**
  * "Encontrar restaurantes": a partir de uma zona (ex.: "Cascais"), procura no OpenStreetMap os
@@ -22,33 +23,35 @@ export type SiteCheck =
 
 export type Fetcher = (url: string, opts: { maxBytes: number; timeoutMs?: number; accept?: string }) => Promise<SafeFetchResult>;
 
-const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
-const MAX_AREA_RESULTS = 400;
+/** Pergunta ao OpenStreetMap pelos restaurantes, cafés e bares com site dentro da zona indicada. */
+export async function findRestaurantsInArea(area: string, fetchImpl: typeof fetch = fetch): Promise<AreaRestaurant[]> {
+  const query = buildAreaQuery(area);
+  let lastError: unknown = null;
+  for (const url of OVERPASS_URLS) {
+    try {
+      const res = await fetchImpl(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "MESVIO/1.0 (restaurant finder)" },
+        body: new URLSearchParams({ data: query }).toString(),
+        signal: AbortSignal.timeout(80_000),
+      });
+      if (!res.ok) throw new Error(`overpass ${res.status} em ${new URL(url).host}`);
+      const data = (await res.json()) as { elements?: { tags?: Record<string, string> }[] };
+      return parseAreaRestaurants(data.elements ?? []);
+    } catch (error) {
+      lastError = error;
+      console.warn("[encontrar] mapa ocupado, a tentar outro servidor", error instanceof Error ? error.message : error);
+    }
+  }
+  throw lastError ?? new Error("overpass");
+}
 
 /** Sites que não são do restaurante: redes sociais, reservas, entregas, agregadores. */
 const NOT_OWN_SITE =
   /(^|\.)(facebook|instagram|tripadvisor|thefork|zomato|ubereats|glovo|bolt|google|goo|linktr|linktree|sandwiche|wixsite|blogspot|wordpress|booking|yelp|wanderlog|restaurantguru|menu|cardapio|umai|zenchef|covermanager|sevenrooms|opentable|tiktok|youtube|twitter|x)\.[a-z.]+$/i;
 /** Cadeias grandes: não são o cliente da MESVIO. */
 const CHAINS =
-  /(^|\.)(starbucks|mcdonalds|burgerking|kfc|telepizza|pizzahut|dominos|vitaminas|h3|padariaportuguesa|apadariaportuguesa|olivier|tacobell|subway|costa-coffee|costacoffee|vitaminas|honoratohamburgueres|cafe-delta|delta|portugalia|sushicorner|noori|pans|amorino|santini|nood|wok-to-walk|grupocapricciosa)\.[a-z.]+$/i;
-
-/** Pergunta ao OpenStreetMap pelos restaurantes, cafés e bares com site dentro da zona indicada. */
-export async function findRestaurantsInArea(area: string, fetchImpl: typeof fetch = fetch): Promise<AreaRestaurant[]> {
-  const name = area.trim().replace(/["\\]/g, "");
-  const query = `[out:json][timeout:60];
-area["name"="${name}"]["boundary"="administrative"]->.a;
-nwr(area.a)["amenity"~"^(restaurant|cafe|bar|pub|biergarten)$"]["name"][~"^(website|contact:website|url)$"~"."];
-out tags center ${MAX_AREA_RESULTS};`;
-  const res = await fetchImpl(OVERPASS_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "MESVIO/1.0 (restaurant finder)" },
-    body: new URLSearchParams({ data: query }).toString(),
-    signal: AbortSignal.timeout(70_000),
-  });
-  if (!res.ok) throw new Error(`overpass ${res.status}`);
-  const data = (await res.json()) as { elements?: { tags?: Record<string, string> }[] };
-  return parseAreaRestaurants(data.elements ?? []);
-}
+  /(^|\.)(starbucks|mcdonalds|burgerking|kfc|telepizza|pizzahut|dominos|vitaminas|h3|padariaportuguesa|apadariaportuguesa|olivier|tacobell|subway|costa-coffee|costacoffee|honoratohamburgueres|cafe-delta|delta|portugalia|sushicorner|noori|pans|amorino|santini|nood|wok-to-walk|grupocapricciosa)\.[a-z.]+$/i;
 
 /** Resposta do OpenStreetMap → restaurantes com site próprio, sem cadeias nem repetidos. */
 export function parseAreaRestaurants(elements: { tags?: Record<string, string> }[]): AreaRestaurant[] {

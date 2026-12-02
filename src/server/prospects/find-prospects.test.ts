@@ -91,3 +91,25 @@ describe("encontrar restaurantes", () => {
     expect(await checkRestaurantSite("https://c.pt/", null, fakeFetch({}))).toEqual({ ok: false, reason: "NO_SITE" });
   });
 });
+
+describe("nome da zona", () => {
+  it("aceita minúsculas e sem acentos", async () => {
+    const { areaNameVariants } = await import("@/lib/osm-area");
+    expect(areaNameVariants("setúbal")).toEqual(["Setúbal", "setúbal"]);
+    expect(areaNameVariants("setubal")).toContain("Setúbal");
+    expect(areaNameVariants("santa maria maior")).toEqual(["Santa Maria Maior", "santa maria maior"]);
+    expect(areaNameVariants("Vila Franca de Xira")).toEqual(["Vila Franca de Xira"]);
+  });
+
+  it("se o mapa estiver ocupado, tenta outro servidor", async () => {
+    const { findRestaurantsInArea } = await import("./find-prospects");
+    let calls = 0;
+    const fakeFetch = (async () => {
+      calls += 1;
+      if (calls === 1) return new Response("busy", { status: 504 });
+      return Response.json({ elements: [{ tags: { name: "Casa", website: "https://casa.pt" } }] });
+    }) as unknown as typeof fetch;
+    expect((await findRestaurantsInArea("Cascais", fakeFetch)).map((r) => r.name)).toEqual(["Casa"]);
+    expect(calls).toBe(2);
+  });
+});
