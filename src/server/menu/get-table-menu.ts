@@ -31,7 +31,10 @@ export interface TableMenuView {
   establishment: { name: string; address?: string };
   table: { label: string; zone: string | null; orderingMode: "pay_later" | "pay_first" | "menu_only" };
   /** `section`: nome mostrado (traduzido); `sectionKey`: nome original, estável entre línguas. */
-  categories: { ref: string; name: string; section?: string; sectionKey?: string; products: MenuProductView[] }[];
+  /**
+   * `infoOnly`: só para ver (ex.: menus de grupo), sem "Adicionar" e com "Para marcar, fale com um funcionário".
+   */
+  categories: { ref: string; name: string; section?: string; sectionKey?: string; infoOnly?: boolean; products: MenuProductView[] }[];
   ordering: { enabled: boolean; reason?: string };
   /** Plano "menu": só a ementa (sem pedir, sem chamar o empregado). */
   plan: Plan;
@@ -85,6 +88,7 @@ export async function getTableMenu(
       name: tr("category", c.posCategoryRef, c.name).name,
       section: c.section && tr("section", c.section, c.section).name,
       sectionKey: c.section,
+      ...(c.infoOnly && { infoOnly: true }),
       products: catalog.products
         .filter((p) => p.posCategoryRef === c.posCategoryRef)
         .map<MenuProductView>((p) => {
@@ -121,7 +125,7 @@ export async function getTableMenu(
         ? { enabled: true }
         : { enabled: false, reason: "Este restaurante ainda não recebe pedidos pela app." },
     plan: found.plan,
-    suggestions: picks?.enabled ? picks.refs.filter((ref) => categories.some((c) => c.products.some((p) => p.ref === ref))) : [],
+    suggestions: picks?.enabled ? picks.refs.filter((ref) => categories.some((c) => !c.infoOnly && c.products.some((p) => p.ref === ref))) : [],
     pairings,
     reviews: found.reviews ?? { enabled: false, googleUrl: null },
     dailyMenu,

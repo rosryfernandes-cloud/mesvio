@@ -1,0 +1,1 @@
+ALTER TABLE "categories" ADD COLUMN "info_only" boolean DEFAULT false NOT NULL;

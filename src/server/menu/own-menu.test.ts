@@ -77,6 +77,42 @@ describe("ementa própria (sem POS)", () => {
     expect((order as { order: { status: string } }).order.status).toBe("ACCEPTED");
   });
 
+  it("menus de grupo: categoria só para ver; o cliente não os pede pela app, a equipa pode", async () => {
+    await switchDemo();
+    const cat = await saveCategory(db, owner, { name: "Menus de grupo", section: "Grupos", infoOnly: true });
+    expect(cat.ok).toBe(true);
+    const categoryId = (cat as { value: { id: string } }).value.id;
+    const long = ["Entradas: pão, broa, azeitonas, manteigas, presunto e queijo alentejano", "Grelhada especial: picanha fatiada, maminha alhinho, bifes de frango e frutas tropicais", "Acompanhamentos: batata, arroz e feijão preto", "Bebidas: águas, sumos, vinho da casa ou sangria (tinto ou branco)", "Sobremesa: +3,00 €", "Crianças: até 3 anos não pagam, dos 4 aos 10 anos 18 €, dos 11 aos 15 anos 25 €", "Desperdício de comida: +5 € por pessoa"].join("\n");
+    expect(long.length).toBeGreaterThan(300);
+    const saved = await saveProduct(db, owner, { categoryId, name: "Menu 1", description: long, priceCents: 3700, vatRateBps: 1300 });
+    expect(saved.ok).toBe(true);
+
+    const menu = (await getOwnMenu(db, owner))!;
+    const group = menu.categories.find((c) => c.id === categoryId)!;
+    expect(group).toMatchObject({ infoOnly: true });
+    expect(group.products[0].description).toBe(long);
+    expect(menu.categories.filter((c) => c.id !== categoryId).every((c) => !c.infoOnly)).toBe(true);
+
+    const catalog = await new MesvioMenuAdapter(owner.establishmentId, async () => db).fetchCatalog();
+    const ref = group.products[0].ref;
+    const posCat = catalog.categories.find((c) => c.posCategoryRef === catalog.products.find((p) => p.posProductRef === ref)!.posCategoryRef)!;
+    expect(posCat).toMatchObject({ infoOnly: true });
+
+    const line = { productRef: ref, quantity: 8, modifierRefs: [] };
+    const byClient = await placeOrder({ tableToken: MESA.publicToken, idempotencyKey: randomUUID(), lines: [line] }, { clientIpHash: randomUUID() }, { db, resolvePos, now: () => new Date() });
+    expect(byClient).toMatchObject({ ok: false, code: "INVALID_ITEMS" });
+    const byStaff = await placeOrder(
+      { tableToken: MESA.publicToken, idempotencyKey: randomUUID(), lines: [line] },
+      { clientIpHash: randomUUID() },
+      { db, resolvePos, now: () => new Date(), byStaff: { userId: owner.userId, name: "Dono" } },
+    );
+    expect(byStaff).toMatchObject({ ok: true, order: { totalCents: 8 * 3700 } });
+
+    // Desligar "só para ver" volta a ser uma categoria normal.
+    expect((await saveCategory(db, owner, { id: categoryId, name: "Menus de grupo", infoOnly: false })).ok).toBe(true);
+    expect((await getOwnMenu(db, owner))!.categories.find((c) => c.id === categoryId)).toMatchObject({ infoOnly: false });
+  });
+
   it("editar as opções mantém as que ficam (e as referências) e apaga as que saem", async () => {
     await switchDemo();
     const categoryId = (await getOwnMenu(db, owner))!.categories[0].id;

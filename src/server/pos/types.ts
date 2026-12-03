@@ -67,6 +67,8 @@ export interface PosCategory {
   sortOrder: number;
   /** Agrupamento acima da categoria (família / separador da ementa, ex.: "Bar"). */
   section?: string;
+  /** Só para ver (ex.: menus de grupo): o cliente não pede estes artigos pela app. Só na ementa MESVIO. */
+  infoOnly?: boolean;
 }
 
 export interface PosCatalog {

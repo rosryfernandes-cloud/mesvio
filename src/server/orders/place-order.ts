@@ -109,9 +109,14 @@ export async function placeOrder(raw: unknown, ctx: RequestContext, deps: PlaceO
   // Recalcular tudo a partir do catálogo atual do POS.
   const catalog = withLocalAvailability(await cachedPosCatalog(table.pos, table.establishmentId), table.locallyUnavailable);
   const lines: (typeof orderItems.$inferInsert)[] = [];
+  // Categorias só para ver (ex.: menus de grupo): marcam-se com a equipa, o cliente não os pede pela app.
+  const infoOnly = new Set(catalog.categories.filter((c) => c.infoOnly).map((c) => c.posCategoryRef));
   for (const line of input.lines) {
     const product = catalog.products.find((p) => p.posProductRef === line.productRef);
     if (!product) return { ok: false, code: "INVALID_ITEMS", message: "Um dos artigos já não está na ementa." };
+    if (!staff && infoOnly.has(product.posCategoryRef)) {
+      return { ok: false, code: "INVALID_ITEMS", message: "Os menus de grupo marcam-se com a equipa: fale com um funcionário." };
+    }
     const priced = priceSelection(product, line.modifierRefs);
     if (!priced.ok) return { ok: false, code: "INVALID_ITEMS", message: priced.reason };
     const allMods = product.modifierGroups.flatMap((g) => g.modifiers);

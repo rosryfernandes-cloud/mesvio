@@ -53,6 +53,8 @@ export const categoryInputSchema = z.object({
   name: text(60),
   section: optionalText(40),
   station: z.enum(STATIONS).optional(),
+  /** Só para ver (ex.: menus de grupo): o cliente lê, mas não pede pela app. */
+  infoOnly: z.boolean().optional(),
 });
 
 const modifierInput = z.object({ id: z.uuid().optional(), name: text(60), priceDeltaCents: z.int().min(0).max(100_00) });
@@ -71,7 +73,7 @@ export const productInputSchema = z.object({
   id: z.uuid().optional(),
   categoryId: z.uuid(),
   name: text(80),
-  description: optionalText(300),
+  description: optionalText(600),
   priceCents: z.int().min(0).max(1000_00),
   vatRateBps: z.union(VAT_RATES.map((v) => z.literal(v)) as unknown as [z.ZodLiteral<600>, z.ZodLiteral<1300>, z.ZodLiteral<2300>]),
   allergens: z.array(z.enum(ALLERGENS)).max(14).default([]),
@@ -86,6 +88,7 @@ export type OwnMenu = {
     name: string;
     section: string | null;
     station: Station;
+    infoOnly: boolean;
     products: {
       id: string;
       ref: string;
@@ -130,6 +133,7 @@ export async function getOwnMenu(db: Db, s: Scope): Promise<OwnMenu | null> {
         name: c.name,
         section: c.section,
         station: c.station,
+        infoOnly: c.infoOnly,
         products: prods
           .filter((p) => p.categoryId === c.id)
           .map((p) => ({
@@ -168,7 +172,12 @@ export async function saveCategory(db: Db, s: Scope, raw: unknown): Promise<OwnM
     if (c.id) {
       const updated = await tx
         .update(categories)
-        .set({ name: c.name, section: c.section, ...(c.station && { station: c.station }) })
+        .set({
+          name: c.name,
+          section: c.section,
+          ...(c.station && { station: c.station }),
+          ...(c.infoOnly !== undefined && { infoOnly: c.infoOnly }),
+        })
         .where(and(eq(categories.id, c.id), eq(categories.establishmentId, s.establishmentId)))
         .returning({ id: categories.id });
       if (!updated.length) return { ok: false, code: "NOT_FOUND", message: "Categoria não encontrada." };
@@ -177,7 +186,7 @@ export async function saveCategory(db: Db, s: Scope, raw: unknown): Promise<OwnM
     const count = await tx.$count(categories, eq(categories.establishmentId, s.establishmentId));
     const [created] = await tx
       .insert(categories)
-      .values({ organizationId: s.organizationId, establishmentId: s.establishmentId, posCategoryRef: newRef("C"), name: c.name, section: c.section, station: c.station ?? guessStation(c.name, c.section), sortOrder: count })
+      .values({ organizationId: s.organizationId, establishmentId: s.establishmentId, posCategoryRef: newRef("C"), name: c.name, section: c.section, station: c.station ?? guessStation(c.name, c.section), sortOrder: count, infoOnly: c.infoOnly ?? false })
       .returning({ id: categories.id });
     await audit(tx, s, "menu.category_created", created.id, { name: c.name });
     return { ok: true, value: { id: created.id } };

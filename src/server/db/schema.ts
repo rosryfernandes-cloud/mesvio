@@ -449,6 +449,11 @@ export const categories = pgTable(
     station: text("station", { enum: ["kitchen", "bar"] }).notNull().default("kitchen"),
     sortOrder: integer("sort_order").notNull().default(0),
     visible: boolean("visible").notNull().default(true),
+    /**
+     * Categoria só para ver (ex.: menus de grupo): o cliente lê os menus mas não os pede pela app; em
+     * vez de "Adicionar" aparece "Para marcar, fale com um funcionário". A equipa pode pedi-los pela comandeira.
+     */
+    infoOnly: boolean("info_only").notNull().default(false),
   },
   (t) => [index("categories_est_idx").on(t.organizationId, t.establishmentId)],
 );

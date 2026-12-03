@@ -43,7 +43,7 @@ async function post(body: unknown): Promise<{ ok: boolean; message?: string }> {
 export function MenuEditor() {
   const [menu, setMenu] = useState<OwnMenu | null | undefined>(undefined);
   const [editing, setEditing] = useState<ProductDraft | null>(null);
-  const [catDraft, setCatDraft] = useState<{ id?: string; name: string; section: string; station?: Station } | null>(null);
+  const [catDraft, setCatDraft] = useState<{ id?: string; name: string; section: string; station?: Station; infoOnly?: boolean } | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -130,6 +130,8 @@ export function MenuEditor() {
   }
 
   const setDraft = (patch: Partial<ProductDraft>) => setEditing((d) => (d ? { ...d, ...patch } : d));
+  /** O prato em edição pertence a uma categoria só para ver (menus de grupo): descrição maior, linha a linha. */
+  const groupMenu = !!editing && !!menu?.categories.find((c) => c.id === editing.categoryId)?.infoOnly;
   const setGroup = (i: number, patch: Partial<GroupDraft>) => setDraft({ groups: editing!.groups.map((g, k) => (k === i ? { ...g, ...patch } : g)) });
 
   return (
@@ -192,6 +194,9 @@ export function MenuEditor() {
                 <span className="ml-1 rounded-full border border-line px-2 py-0.5 align-middle text-xs font-medium text-ink-soft">
                   {c.station === "bar" ? "🍹" : "🍳"} Talão: {STATION_LABEL[c.station]}
                 </span>
+                {c.infoOnly && (
+                  <span className="ml-1 rounded-full bg-brand-soft px-2 py-0.5 align-middle text-xs font-semibold text-brand">👀 Só para ver</span>
+                )}
               </h3>
             </div>
             <button type="button" className={secondary} disabled={busy || ci === 0} onClick={() => run({ action: "move", kind: "category", id: c.id, direction: "up" }, "Ordem atualizada.")} aria-label={`Subir ${c.name}`}>
@@ -206,7 +211,7 @@ export function MenuEditor() {
             >
               ↓
             </button>
-            <button type="button" className={secondary} onClick={() => setCatDraft({ id: c.id, name: c.name, section: c.section ?? "", station: c.station })}>
+            <button type="button" className={secondary} onClick={() => setCatDraft({ id: c.id, name: c.name, section: c.section ?? "", station: c.station, infoOnly: c.infoOnly })}>
               Editar
             </button>
             {c.products.length === 0 && (
@@ -289,12 +294,29 @@ export function MenuEditor() {
             </div>
             <span className="font-normal text-ink-soft">Os artigos desta categoria saem no talão deste posto (ex.: bebidas e cafés no bar).</span>
           </fieldset>
+          <div className="grid gap-2 rounded-xl border border-line bg-paper p-3">
+            <label className="flex items-start gap-3 text-sm font-semibold">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-5 shrink-0 accent-brand"
+                checked={!!catDraft.infoOnly}
+                onChange={(e) => setCatDraft({ ...catDraft, infoOnly: e.target.checked })}
+              />
+              <span>
+                Só para ver (ex.: menus de grupo)
+                <span className="block font-normal text-ink-soft">
+                  Os clientes leem tudo o que o menu inclui e o preço por pessoa, mas não o pedem pela app. Em vez de &quot;Adicionar&quot; aparece
+                  &quot;Para marcar, fale com um funcionário&quot;. A equipa pode pedi-los pela comandeira.
+                </span>
+              </span>
+            </label>
+          </div>
           <button
             type="button"
             className={primary}
             disabled={busy || !catDraft.name.trim()}
             onClick={async () => {
-              if (await run({ action: "save_category", category: { ...catDraft, station: catDraft.station ?? guessStation(catDraft.name, catDraft.section) } }, "Categoria guardada. Agora carregue em + Prato para acrescentar os pratos e os preços.")) setCatDraft(null);
+              if (await run({ action: "save_category", category: { ...catDraft, infoOnly: !!catDraft.infoOnly, station: catDraft.station ?? guessStation(catDraft.name, catDraft.section) } }, "Categoria guardada. Agora carregue em + Prato para acrescentar os pratos e os preços.")) setCatDraft(null);
             }}
           >
             Guardar
@@ -310,7 +332,14 @@ export function MenuEditor() {
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             Descrição (opcional)
-            <textarea className={`${field} min-h-20 py-2`} value={editing.description} maxLength={300} onChange={(e) => setDraft({ description: e.target.value })} />
+            <textarea
+              className={`${field} py-2 ${groupMenu ? "min-h-40" : "min-h-20"}`}
+              value={editing.description}
+              maxLength={600}
+              placeholder={groupMenu ? "Entradas: pão, broa, azeitonas…\nGrelhada: picanha, maminha…\nBebidas: águas, sumos, vinho da casa\nCrianças: até 3 anos não pagam" : undefined}
+              onChange={(e) => setDraft({ description: e.target.value })}
+            />
+            {groupMenu && <span className="font-normal text-ink-soft">Uma linha para cada parte do menu. O que vem antes dos dois pontos fica a negrito.</span>}
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-semibold">

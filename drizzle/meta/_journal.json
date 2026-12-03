@@ -337,6 +337,13 @@
       "when": 1795705286519,
       "tag": "0047_avisos_central",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796291278991,
+      "tag": "0048_menus_de_grupo",
+      "breakpoints": true
     }
   ]
 }

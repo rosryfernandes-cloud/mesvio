@@ -6,6 +6,7 @@ import { formatEur } from "@/lib/money";
 import { ORDER_LIMITS, priceSelection, type SelectionResult } from "@/lib/order-pricing";
 import type { MenuProductView, TableMenuView } from "@/server/menu/get-table-menu";
 import { ProductCard } from "@/components/menu/product-card";
+import { GroupBooking, GroupMenuCard } from "@/components/menu/group-menu-card";
 import { useCart } from "./use-cart";
 import { useI18n } from "../i18n/i18n-provider";
 import { apiErrorText, issueText } from "@/lib/i18n/messages";
@@ -212,16 +213,28 @@ export function MenuOrdering({ menu, tableToken }: Props) {
             <h2 id={`h-${c.ref}`} className="mb-3 font-[family-name:var(--font-display)] text-2xl">
               {c.name}
             </h2>
-            <div className="grid gap-3">
-              {c.products.map((p) => (
-                <ProductCard
-                  key={p.ref}
-                  product={p}
-                  onSelect={canOrder ? () => setSelected(p) : undefined}
-                  quantityInCart={qtyByProduct.get(p.ref)}
-                />
-              ))}
-            </div>
+            {c.infoOnly ? (
+              // Só para ver (ex.: menus de grupo): tudo o que inclui, sem "Adicionar", e como marcar.
+              <>
+                <div className="grid gap-3">
+                  {c.products.map((p) => (
+                    <GroupMenuCard key={p.ref} product={p} />
+                  ))}
+                </div>
+                <GroupBooking />
+              </>
+            ) : (
+              <div className="grid gap-3">
+                {c.products.map((p) => (
+                  <ProductCard
+                    key={p.ref}
+                    product={p}
+                    onSelect={canOrder ? () => setSelected(p) : undefined}
+                    quantityInCart={qtyByProduct.get(p.ref)}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         ))}
       </main>

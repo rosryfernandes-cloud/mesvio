@@ -71,7 +71,13 @@ export class MesvioMenuAdapter implements PosAdapter {
     return {
       categories: cats
         .filter((c) => c.visible)
-        .map((c, i) => ({ posCategoryRef: refOfCategory.get(c.id)!, name: c.name, sortOrder: i, section: c.section ?? undefined })),
+        .map((c, i) => ({
+          posCategoryRef: refOfCategory.get(c.id)!,
+          name: c.name,
+          sortOrder: i,
+          section: c.section ?? undefined,
+          ...(c.infoOnly && { infoOnly: true }),
+        })),
       products: prods
         .filter((p) => visible.has(p.categoryId))
         .map((p) => ({
