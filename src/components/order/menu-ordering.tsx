@@ -164,7 +164,9 @@ export function MenuOrdering({ menu, tableToken }: Props) {
         className="sticky top-0 z-10 border-y border-line bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/80"
       >
         {sections.length > 0 && (
-          <div role="tablist" aria-label={t.menu.sections} className="flex gap-1 px-4 pt-3">
+          // Com muitos separadores (ex.: Marradas: Ementa, Sobremesas, Garrafeira Tintos, Garrafeira Brancos) a fila
+          // desliza para o lado em vez de sair do ecrã; quando cabem, continuam a ocupar a largura toda.
+          <div role="tablist" aria-label={t.menu.sections} className="flex gap-1 overflow-x-auto px-4 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {sections.map((sec) => {
               const active = sec === activeSection;
               const inCart = cartCountBySection.get(sec) ?? 0;
@@ -174,8 +176,11 @@ export function MenuOrdering({ menu, tableToken }: Props) {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => chooseSection(sec)}
-                  className={`relative flex min-h-11 flex-1 items-center justify-center rounded-xl px-1.5 text-[13px] font-semibold whitespace-nowrap transition sm:text-sm ${
+                  onClick={(e) => {
+                    chooseSection(sec);
+                    e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+                  }}
+                  className={`relative flex min-h-11 flex-1 shrink-0 items-center justify-center rounded-xl px-1.5 text-[13px] font-semibold whitespace-nowrap transition sm:text-sm ${
                     active ? "bg-brand text-white" : "bg-card text-ink hover:text-brand"
                   }`}
                 >
@@ -214,14 +219,16 @@ export function MenuOrdering({ menu, tableToken }: Props) {
               {c.name}
             </h2>
             {c.infoOnly ? (
-              // Só para ver (ex.: menus de grupo): tudo o que inclui, sem "Adicionar", e como marcar.
+              // Só para ver (ex.: menus de grupo): tudo o que inclui, sem "Adicionar". O aviso "Para marcar" só
+              // aparece onde se pede pela app (explica porque estes não têm "Adicionar"); na ementa digital
+              // (ex.: Marradas) ninguém pede pela app e o aviso não faz sentido.
               <>
                 <div className="grid gap-3">
                   {c.products.map((p) => (
                     <GroupMenuCard key={p.ref} product={p} />
                   ))}
                 </div>
-                <GroupBooking />
+                {canOrder && <GroupBooking />}
               </>
             ) : (
               <div className="grid gap-3">
