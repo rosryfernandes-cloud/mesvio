@@ -87,3 +87,38 @@ MESVIO · mesvio.pt
 Este é o último email que lhe envio sobre isto. Se não tiver interesse, não precisa de responder.`;
   return { subject, html, text };
 }
+
+/**
+ * Email de ano novo (dezembro de 2026), para voltar a escrever a quem recebeu a ementa em novembro e
+ * não respondeu. Vai num link novo (os de novembro já expiraram). Curto e sem imagens. Não se envia a
+ * quem já recebeu o seguimento, porque esse dizia que era o último email.
+ */
+export function outreachNewYear({ restaurant, url, sender }: { restaurant: string; url: string; sender: string }): { subject: string; html: string; text: string } {
+  const r = escapeHtml(restaurant);
+  const link = escapeHtml(url);
+  const s = escapeHtml(sender);
+  const subject = `${restaurant}: e se 2027 começasse de forma diferente?`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#10211D;max-width:560px;font-size:15px;line-height:1.6">
+<p style="margin:0 0 14px">Olá, boa tarde!</p>
+<p style="margin:0 0 14px">Há umas semanas enviei-lhe a ementa do restaurante <strong>${r}</strong> em versão digital. Com o ano novo à porta, deixo-a de novo, atualizada:</p>
+<p style="margin:0 0 18px"><a href="${link}" style="display:inline-block;background:#062D25;color:#ffffff;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:999px;font-size:15px">Ver a ementa no telemóvel</a></p>
+<p style="margin:0 0 14px">A ideia é simples: começar 2027 com os clientes a ver a ementa no telemóvel, em 5 línguas, a chamar o empregado e a pedir a conta com um toque. Menos espera para eles, menos correria para a equipa.</p>
+<p style="margin:0 0 14px">Se fizer sentido, passo aí 15 minutos em janeiro para mostrar ao vivo, sem compromisso.</p>
+<p style="margin:0 0 22px">Boas festas e bom trabalho,<br><strong>${s}</strong><br>MESVIO · <a href="https://mesvio.pt" style="color:#0f7a5c">mesvio.pt</a></p>
+<p style="font-size:12px;color:#5b6b66;margin:0">Se não for o momento, responda só &ldquo;não&rdquo; e não volto a escrever.</p>
+</div>`;
+  const text = `Olá, boa tarde!
+
+Há umas semanas enviei-lhe a ementa do restaurante ${restaurant} em versão digital. Com o ano novo à porta, deixo-a de novo, atualizada: ${url}
+
+A ideia é simples: começar 2027 com os clientes a ver a ementa no telemóvel, em 5 línguas, a chamar o empregado e a pedir a conta com um toque. Menos espera para eles, menos correria para a equipa.
+
+Se fizer sentido, passo aí 15 minutos em janeiro para mostrar ao vivo, sem compromisso.
+
+Boas festas e bom trabalho,
+${sender}
+MESVIO · mesvio.pt
+
+Se não for o momento, responda só "não" e não volto a escrever.`;
+  return { subject, html, text };
+}

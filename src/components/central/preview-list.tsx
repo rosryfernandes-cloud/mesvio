@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   outreachEmail,
   outreachFollowUp,
+  outreachNewYear,
   outreachShortText,
   outreachSubject,
 } from "@/lib/outreach-email";
@@ -28,6 +29,9 @@ export type PreviewRow = {
 
 /** O seguimento aparece 3 dias depois do primeiro email (a quem não respondeu nem pediu para ativar). */
 const FOLLOW_UP_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** O botão do email de 2027 só existe até ao fim de janeiro de 2027. */
+const NEW_YEAR_UNTIL = Date.parse("2027-02-01T00:00:00Z");
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("pt-PT", {
@@ -97,11 +101,15 @@ export function PreviewList({
    * Abre um email novo no Gmail, já com o destinatário e o assunto, e copia o texto formatado (com as
    * imagens e o link): no Gmail basta colar (Cmd+V), confirmar o remetente e enviar.
    */
-  async function sendWithGmail(r: PreviewRow, followUp = false) {
+  async function sendWithGmail(r: PreviewRow, kind: "first" | "followUp" | "newYear" = "first") {
     const url = `${baseUrl}/p/${r.token}`;
-    const { html, text, subject } = followUp
-      ? outreachFollowUp({ restaurant: r.restaurantName, url, sender })
-      : outreachEmail({ restaurant: r.restaurantName, url, sender, baseUrl });
+    const followUp = kind === "followUp";
+    const { html, text, subject } =
+      kind === "followUp"
+        ? outreachFollowUp({ restaurant: r.restaurantName, url, sender })
+        : kind === "newYear"
+          ? outreachNewYear({ restaurant: r.restaurantName, url, sender })
+          : outreachEmail({ restaurant: r.restaurantName, url, sender, baseUrl });
     // Copiar primeiro (com a página em foco) e só depois abrir o Gmail: assim o email formatado, com as
     // imagens, fica mesmo na área de transferência.
     let rich = true;
@@ -118,7 +126,7 @@ export function PreviewList({
     }
     setNotice(
       rich
-        ? `${followUp ? "Seguimento" : "Email"} do ${r.restaurantName} copiado${followUp ? "" : " com as imagens"}. No Gmail, clique no texto da mensagem e cole com Cmd+V.`
+        ? `${followUp ? "Seguimento" : kind === "newYear" ? "Email de 2027" : "Email"} do ${r.restaurantName} copiado${kind === "first" ? " com as imagens" : ""}. No Gmail, clique no texto da mensagem e cole com Cmd+V.`
         : "Este navegador só copiou o texto simples. Use o Chrome para copiar o email com as imagens.",
     );
     const compose = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(r.contactEmail ?? "")}&su=${encodeURIComponent(subject)}`;
@@ -171,6 +179,14 @@ export function PreviewList({
         Ainda não enviou nenhuma. Crie a primeira acima.
       </p>
     );
+
+  // Emails a quem já se escreveu noutra pré-visualização (para o email de 2027) e a quem já se mandou
+  // o seguimento (esse dizia que era o último email: não se volta a escrever).
+  const key = (e: string | null) => (e ?? "").trim().toLowerCase();
+  const emailedBefore = new Set(rows.filter((x) => x.emailedAt).map((x) => key(x.contactEmail)));
+  const emailedCount = new Map<string, number>();
+  for (const x of rows) if (x.emailedAt) emailedCount.set(key(x.contactEmail), (emailedCount.get(key(x.contactEmail)) ?? 0) + 1);
+  const followedUpBefore = new Set(rows.filter((x) => x.followedUpAt).map((x) => key(x.contactEmail)));
 
   // Primeiro quem quer ativar, depois quem abriu (mais recente primeiro), depois o resto.
   const sorted = [...rows].sort(
@@ -267,7 +283,7 @@ export function PreviewList({
                       >
                         {copied === `subj-${r.id}` ? "Copiado ✓" : "Assunto"}
                       </button>
-                      {r.contactEmail && (
+                      {r.contactEmail && !emailedBefore.has(key(r.contactEmail)) && (
                         <button
                           type="button"
                           onClick={() => sendWithGmail(r)}
@@ -324,17 +340,38 @@ export function PreviewList({
                     r.contactEmail &&
                     r.emailedAt &&
                     !r.followedUpAt &&
+                    !followedUpBefore.has(key(r.contactEmail)) &&
+                    (emailedCount.get(key(r.contactEmail)) ?? 0) < 2 &&
                     !r.activationRequestedAt &&
                     now - new Date(r.emailedAt).getTime() >=
                       FOLLOW_UP_AFTER_MS && (
                       <button
                         type="button"
-                        onClick={() => sendWithGmail(r, true)}
+                        onClick={() => sendWithGmail(r, "followUp")}
                         className="min-h-10 rounded-xl border border-brand bg-paper px-3 text-sm font-semibold text-brand"
                       >
                         Enviar seguimento
                       </button>
                     )}
+                  {!expired &&
+                    r.contactEmail &&
+                    !r.emailedAt &&
+                    !r.activationRequestedAt &&
+                    now < NEW_YEAR_UNTIL &&
+                    emailedBefore.has(key(r.contactEmail)) &&
+                    (followedUpBefore.has(key(r.contactEmail)) ? (
+                      <span className="flex min-h-10 items-center text-sm text-ink-soft">
+                        Já recebeu o seguimento (o último email): não enviar mais.
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => sendWithGmail(r, "newYear")}
+                        className="min-h-10 rounded-xl bg-[#F5B700] px-3 text-sm font-semibold text-ink"
+                      >
+                        Enviar email de 2027
+                      </button>
+                    ))}
                   <button
                     type="button"
                     onClick={() => markDoNotContact(r)}
