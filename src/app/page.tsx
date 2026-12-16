@@ -27,6 +27,18 @@ export const metadata: Metadata = {
 /** Todos os botões "Pedir demonstração" levam ao formulário de contacto no fim da página. */
 const DEMO_HREF = "#contacto";
 
+/** Sites para negócios locais (serviço à parte dos planos): pedidos por WhatsApp, exemplo em public/exemplos. */
+const SITES_FROM_EUROS = 200;
+const SITES_EXAMPLE_HREF = "/exemplos/barbearia.html";
+const SITES_WHATSAPP_HREF = `https://wa.me/351920636605?text=${encodeURIComponent("Olá! Quero um site para o meu negócio. Chama-se ")}`;
+
+const SITES_FEATURES = [
+  "Serviços, preços, fotos, horário e mapa",
+  "Botão para ligar, marcar ou falar no WhatsApp",
+  "Feito primeiro para o telemóvel",
+  "Duas rondas de alterações incluídas",
+];
+
 const STEPS = [
   { icon: IconScan, title: "Lê o QR Code", text: "O cliente lê o QR Code da mesa com a câmara do telemóvel." },
   { icon: IconMenu, title: "Escolhe e pede", text: "Consulta a ementa digital e faz o pedido, sem instalar nada." },
@@ -62,6 +74,7 @@ export default function LandingPage() {
         <Benefits />
         <Solutions />
         <Pricing />
+        <Websites />
         <FinalCta />
       </main>
       <SiteFooter />
@@ -82,6 +95,9 @@ function SiteHeader() {
           </a>
           <a href="#precos" className="hidden rounded-lg px-3 py-2 hover:text-white sm:block">
             Preços
+          </a>
+          <a href="#sites" className="hidden rounded-lg px-3 py-2 hover:text-white md:block">
+            Sites
           </a>
           <Link href="/painel/entrar" className="rounded-lg px-3 py-2 hover:text-white">
             Entrar
@@ -329,6 +345,92 @@ function Pricing() {
   );
 }
 
+function Websites() {
+  return (
+    <section id="sites" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-20 sm:px-6 md:pt-28">
+      <div className="grid items-center gap-12 md:grid-cols-[1.15fr_1fr]">
+        <div>
+          <SectionTitle
+            eyebrow="Sites para negócios"
+            title="Tens uma barbearia, uma oficina ou uma loja? Também fazemos o teu site."
+            text="Uma página simples, onde os clientes veem o que fazes, quanto custa e como falar contigo."
+          />
+          <ul className="mt-8 grid gap-3">
+            {SITES_FEATURES.map((t) => (
+              <li key={t} className="flex items-start gap-3">
+                <IconCheck className="mt-0.5 size-5 shrink-0 text-brand" />
+                {t}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 flex flex-wrap items-baseline gap-x-2">
+            <span className="text-ink-soft">desde</span>
+            <span className="text-5xl font-extrabold tracking-tight tabular-nums">{SITES_FROM_EUROS} €</span>
+            <span className="text-ink-soft">pagamento único{!VAT_EXEMPT && " + IVA"}</span>
+          </p>
+          <p className="mt-2 text-sm text-ink-soft">O domínio (o endereço do site) é pago à parte e fica em teu nome.</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <a
+              href={SITES_WHATSAPP_HREF}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-brand px-7 font-semibold text-white transition hover:bg-forest"
+            >
+              Pedir no WhatsApp <IconArrow className="size-5" />
+            </a>
+            <a
+              href={SITES_EXAMPLE_HREF}
+              className="inline-flex min-h-13 items-center justify-center rounded-full border border-brand/30 px-7 font-semibold text-brand transition hover:border-brand"
+            >
+              Ver um exemplo
+            </a>
+          </div>
+        </div>
+        <SitePreview />
+      </div>
+    </section>
+  );
+}
+
+/** Desenho do site de exemplo (negócio e preços inventados, como em /exemplos/barbearia.html). */
+function SitePreview() {
+  const prices = [
+    ["Corte", "13 €"],
+    ["Corte e barba", "20 €"],
+    ["Barba", "9 €"],
+  ];
+  return (
+    <div aria-hidden="true" className="mx-auto w-full max-w-[19rem]">
+      <div className="rounded-[2.75rem] bg-forest p-3 shadow-xl shadow-brand/20">
+        <div className="overflow-hidden rounded-[2.1rem] bg-card">
+          <div className="flex gap-4 bg-[#123b31] px-5 pt-6 pb-7 text-white">
+            <div className="flex-1">
+              <p className="text-xs font-semibold">Barbearia Exemplo</p>
+              <p className="mt-6 text-3xl leading-none font-extrabold tracking-tight">Corte certo, à hora certa.</p>
+              <span className="mt-5 inline-block rounded-lg bg-[#c9352a] px-4 py-2 text-xs font-bold">Marcar corte</span>
+            </div>
+            <span className="w-6 shrink-0 rounded-full border-[3px] border-white bg-[repeating-linear-gradient(-45deg,#fff_0_8px,#c9352a_8px_16px,#fff_16px_24px,#2d6f9f_24px_32px)]" />
+          </div>
+          <div className="px-5 py-5">
+            <p className="text-lg font-extrabold tracking-tight">Preços</p>
+            <ul>
+              {prices.map(([name, price]) => (
+                <li key={name} className="flex justify-between border-b border-line py-3 text-sm font-semibold">
+                  <span>{name}</span>
+                  <span className="tabular-nums">{price}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-5 rounded-xl bg-brand-soft px-4 py-3 text-[13px] leading-snug font-medium text-brand">
+              Olá! Queria marcar um corte para quinta-feira, às 10:00. Pode ser?
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FinalCta() {
   return (
     <section id="contacto" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6 md:py-28">
@@ -362,6 +464,9 @@ function SiteFooter() {
           </a>
           <a href="#precos" className="hover:text-ink">
             Preços
+          </a>
+          <a href="#sites" className="hover:text-ink">
+            Sites para negócios
           </a>
           <a href="#contacto" className="hover:text-ink">
             Pedir demonstração
